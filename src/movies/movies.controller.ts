@@ -2,7 +2,7 @@ import express from "express";
 import passport from "passport";
 import {
 	getDetails,
-	getMovieById,
+	getById,
 	movieGetReqConvert,
 } from "./movies.service";
 
@@ -83,7 +83,7 @@ movieRouter
 	.route("/movie/:id")
 	.get(
 		passport.authenticate("jwt", { session: false }),
-		getMovieById
+		getById("movie")
 	);
 /**
  * @swagger
@@ -112,7 +112,7 @@ movieRouter
 	.route("/movie/:id/credits")
 	.get(
 		passport.authenticate("jwt", { session: false }),
-		getDetails("credits")
+		getDetails("movie", "credits")
 	);
 /**
  * @swagger
@@ -141,7 +141,7 @@ movieRouter
 	.route("/movie/:id/images")
 	.get(
 		passport.authenticate("jwt", { session: false }),
-		getDetails("images")
+		getDetails("movie", "images")
 	);
 /**
  * @swagger
@@ -170,7 +170,174 @@ movieRouter
 	.route("/movie/:id/videos")
 	.get(
 		passport.authenticate("jwt", { session: false }),
-		getDetails("videos")
+		getDetails("movie", "videos")
+	);
+/**
+ * @swagger
+ * /api/v1/discover/tv:
+ *   get:
+ *     summary: Discover TV shows
+ *     tags: [TV]
+ *     responses:
+ *       200:
+ *         description: A page of TV shows
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/discover/tv")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		movieGetReqConvert("discover/tv")
+	);
+/**
+ * @swagger
+ * /api/v1/search/tv:
+ *   get:
+ *     summary: Search for TV shows
+ *     tags: [TV]
+ *     parameters:
+ *       - in: query
+ *         name: query
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: Text to search for
+ *     responses:
+ *       200:
+ *         description: A page of TV shows matching the search
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/search/tv")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		movieGetReqConvert("search/tv")
+	);
+/**
+ * @swagger
+ * /api/v1/tv/{id}:
+ *   get:
+ *     summary: Get TV show by ID
+ *     tags: [TV]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: TV show ID
+ *     responses:
+ *       200:
+ *         description: A TV show object
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/tv/:id")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		getById("tv")
+	);
+/**
+ * @swagger
+ * /api/v1/tv/{id}/aggregate_credits:
+ *   get:
+ *     summary: Get the cast and crew of all seasons by TV show ID
+ *     tags: [TV]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: TV show ID
+ *     responses:
+ *       200:
+ *         description: TV show credits
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/tv/:id/aggregate_credits")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		getDetails("tv", "aggregate_credits")
+	);
+/**
+ * @swagger
+ * /api/v1/tv/{id}/images:
+ *   get:
+ *     summary: Get TV show images by ID
+ *     tags: [TV]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: TV show ID
+ *     responses:
+ *       200:
+ *         description: TV show images
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/tv/:id/images")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		getDetails("tv", "images")
+	);
+/**
+ * @swagger
+ * /api/v1/tv/{id}/videos:
+ *   get:
+ *     summary: Get TV show videos by ID
+ *     tags: [TV]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: TV show ID
+ *     responses:
+ *       200:
+ *         description: TV show videos
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+movieRouter
+	.route("/tv/:id/videos")
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		getDetails("tv", "videos")
 	);
 
 export default movieRouter;
