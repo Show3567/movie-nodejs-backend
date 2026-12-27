@@ -1,13 +1,13 @@
 import "reflect-metadata";
 import { DataSource } from "typeorm";
 import { User } from "../auth/entities/user.entity";
-import { SessionEntity } from "./entities/SessionEntity";
+import { RefreshToken } from "../auth/entities/refresh-token.entity";
 import "./evnConfig";
 
 export const AppDataSource = new DataSource({
 	type: "mongodb",
 	url: process.env.MODB_URL,
-	entities: [User, SessionEntity],
+	entities: [User, RefreshToken],
 	synchronize: true,
 });
 

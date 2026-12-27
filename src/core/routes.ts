@@ -1,16 +1,19 @@
 import express, { Express } from "express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
 import userRouters from "../auth/user.controller";
 import universityRouter from "../java/javahw.controller";
 import movieRouter from "../movies/movies.controller";
-import { corsOptions, trustProxyConfig } from "./security";
+import { blockCrossSiteWrites, corsOptions, trustProxyConfig } from "./security";
 
 export const routersConfig = (app: Express) => {
 	trustProxyConfig(app);
 	app.use(helmet());
 	app.use(cors(corsOptions));
+	app.use(blockCrossSiteWrites);
 	app.use(express.json());
+	app.use(cookieParser());
 
 	app.use("/api/v1/auth", userRouters); // localhost:5566/api/v1/auth/signin
 	// * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ movie router;

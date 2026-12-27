@@ -1,5 +1,4 @@
 import { RequestHandler } from "express";
-import jwt, { Algorithm, JwtPayload } from "jsonwebtoken";
 import { ObjectId } from "mongodb";
 import {
 	genPassword,
@@ -13,25 +12,24 @@ import { Plan, PLAN_ROLE } from "./enum/plan.enum";
 import "../core/evnConfig";
 import { CheckEmailDto } from "./dto/check-email.dto";
 import logger, { loggerErr, loggerInfo } from "../core/loggerConfig";
-import { getKey } from "./cryptography/verifyIdentitiy";
+import {
+	endAllSessions,
+	endSession,
+	rotateSession,
+	startSession,
+} from "./session.service";
 
 const userRepo = AppDataSource.getRepository(User);
 
 // * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ private function;
-const { key, algorithm } = getKey("priv");
-
-const createToken = function (user: User) {
-	const payload: JwtPayload = {
-		id: user._id.toString(),
-		username: user.username,
-		email: user.email,
-	};
-	const accessToken: string = jwt.sign(payload, key as string, {
-		expiresIn: "1d",
-		algorithm: algorithm as Algorithm,
-	});
-	return `Bearer ${accessToken}`;
-};
+// what the front end may know about the user (never the password hash);
+const publicUser = ({ _id, username, email, role, plan }: User) => ({
+	id: _id.toString(),
+	username,
+	email,
+	role,
+	plan,
+});
 
 // MongoDB's error code for a unique index violation;
 const isDuplicateKeyError = (error: unknown) =>
@@ -44,12 +42,12 @@ export const signIn: RequestHandler = async (req, res) => {
 	const user = await userRepo.findOne({ where: { email } });
 
 	if (user && (await validPassword(password, user.password))) {
-		const accessToken: string = createToken(user);
+		await startSession(res, user._id.toString());
 
 		logger.info(
 			loggerInfo("signin", 201, { role: user.role })
 		);
-		res.status(201).json({ accessToken, role: user.role });
+		res.status(201).json(publicUser(user));
 	} else {
 		logger.error(
 			loggerErr("signin", 401, "Please check your login credentials")
@@ -94,15 +92,12 @@ export const signUp: RequestHandler = async (req, res) => {
 		sendConflict();
 		return;
 	}
-	const userfromdb = await userRepo.findOne({
-		where: { email },
-	});
-	const accessToken = userfromdb ? createToken(userfromdb) : "";
+	await startSession(res, user._id.toString());
 
 	logger.info(
 		loggerInfo("signup", 201, { role: user.role })
 	);
-	res.status(201).json({ accessToken, role: user.role });
+	res.status(201).json(publicUser(user));
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ updateUser;
@@ -126,14 +121,12 @@ export const updateUser: RequestHandler = async (req, res) => {
 		where: { email: (req.user as User)?.email },
 	});
 	if (userFromDB) {
-		const accessToken: string = createToken(userFromDB);
-
 		logger.info(
 			loggerInfo("updateUser", 205, {
 				role: userFromDB.role,
 			})
 		);
-		res.status(201).json({ accessToken, role: userFromDB.role });
+		res.status(201).json(publicUser(userFromDB));
 	} else {
 		logger.error(
 			loggerErr("updateUser", 401, "cannot update the User info")
@@ -159,32 +152,32 @@ export const deleteUserById: RequestHandler = async (req, res) => {
 		res.status(404).json({ message });
 		return;
 	}
+	await endAllSessions(id);
 	logger.info(loggerInfo("deleteUserById", 204, { id }));
 	res.status(204).end();
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ refreshToken;
 export const refreshToken: RequestHandler = async (req, res) => {
-	if (req.user && (req.user as User).email) {
-		const user = await userRepo.findOne({
-			where: { email: (req.user as User).email },
-		});
-		if (user) {
-			const accessToken: string = createToken(user);
-
-			logger.info(
-				loggerInfo("refreshToken", 200, {
-					role: user.role,
-				})
-			);
-			res.status(200).json({ accessToken, role: user.role });
-		} else {
-			logger.error(
-				loggerErr("refreshToken", 404, "Cannot find the user!")
-			);
-			res.status(404).json({ message: "Cannot find the user!" });
-		}
+	const userId = await rotateSession(req, res);
+	if (!userId) {
+		res.status(401).json({ message: "Please sign in" });
+		return;
 	}
+	logger.info(loggerInfo("refreshToken", 204));
+	res.status(204).end();
+};
+
+// & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ me;
+export const getMe: RequestHandler = (req, res) => {
+	res.status(200).json(publicUser(req.user as User));
+};
+
+// & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ logout;
+export const logout: RequestHandler = async (req, res) => {
+	await endSession(req, res);
+	logger.info(loggerInfo("logout", 204));
+	res.status(204).end();
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ checkEmail;
