@@ -30,9 +30,19 @@ const options_expire: StrategyOptionsWithoutRequest = {
 	ignoreExpiration: false,
 };
 
+// How long after expiring a token can still be exchanged for a new one.
+// Without a limit, a stolen token would work forever.
+const REFRESH_GRACE_SECONDS = 7 * 24 * 60 * 60;
+
 const strategyCreator = (options: StrategyOptionsWithoutRequest) => {
 	return new JwtStrategy(options, async (payload, done) => {
 		try {
+			if (
+				typeof payload.exp !== "number" ||
+				payload.exp + REFRESH_GRACE_SECONDS < Date.now() / 1000
+			) {
+				return done(null, false);
+			}
 			const userRepository: Repository<User> =
 				AppDataSource.getRepository(User);
 			const user = await userRepository.findOne({

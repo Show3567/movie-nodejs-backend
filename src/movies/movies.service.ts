@@ -9,16 +9,27 @@ const tmdbBaseUrl = process.env.TMDB_BASE_URL;
 const moviePath = "movie";
 const tmdb_key = process.env.TMDB_KEY;
 
+// Values are always sent as encoded params, so a client can't change the path
+// or replace the api_key.
+const tmdbGet = async (path: string, params: Record<string, unknown> = {}) => {
+	const { data } = await axios.get(`${tmdbBaseUrl}/${path}`, {
+		params: { ...params, api_key: tmdb_key },
+		timeout: 10_000,
+	});
+	return data;
+};
+
+const isMovieId = (id: unknown): id is string =>
+	typeof id === "string" && /^\d{1,10}$/.test(id);
+
 export const movieGetReqConvert = (PATH: string): RequestHandler => {
 	return async (req, res) => {
-		const queryObj = { ...req.query } as { [key: string]: string };
-
-		const url = Object.entries(queryObj).reduce(
-			(acc, [key, value]) => `${acc}&${key}=${value}`,
-			`${tmdbBaseUrl}/${PATH}?api_key=${tmdb_key}`
+		const params = Object.fromEntries(
+			Object.entries(req.query).filter(
+				([, value]) => typeof value === "string"
+			)
 		);
-
-		const result = await axios.get(url).then((ele) => ele.data);
+		const result = await tmdbGet(PATH, params);
 
 		logger.info(loggerInfo(`getMovie/${PATH}`, 200));
 		res.status(200).json(result);
@@ -26,8 +37,13 @@ export const movieGetReqConvert = (PATH: string): RequestHandler => {
 };
 
 export const getMovieById: RequestHandler = async (req, res) => {
-	const url = `${tmdbBaseUrl}/${moviePath}/${req.params.id}?api_key=${tmdb_key}`;
-	const result = await axios.get(url).then((ele) => ele.data);
+	const id = req.params.id;
+	if (!isMovieId(id)) {
+		logger.error(loggerErr("getMovieById", 400, "Invalid movie ID"));
+		res.status(400).json({ message: "Invalid movie ID" });
+		return;
+	}
+	const result = await tmdbGet(`${moviePath}/${id}`);
 
 	logger.info(loggerInfo(`getMovieById`, 200));
 	res.status(200).json(result);
@@ -36,19 +52,16 @@ export const getMovieById: RequestHandler = async (req, res) => {
 export const getDetails = (PATH: string): RequestHandler => {
 	return async (req, res) => {
 		const id = req.params.id;
-
-		if (id) {
-			const url = `${tmdbBaseUrl}/${moviePath}/${id}/${PATH}?api_key=${tmdb_key}`;
-			const result = await axios.get(url).then((ele) => ele.data);
-
-			logger.info(loggerInfo(`getDetails/${PATH}`, 200));
-			res.status(200).json(result);
-		} else {
-			// expected err;
+		if (!isMovieId(id)) {
 			logger.error(
-				loggerErr(`getDetails/${PATH}`, 404, "Cannot found this id")
+				loggerErr(`getDetails/${PATH}`, 400, "Invalid movie ID")
 			);
-			res.status(404).json({ message: "Cannot found this id" });
+			res.status(400).json({ message: "Invalid movie ID" });
+			return;
 		}
+		const result = await tmdbGet(`${moviePath}/${id}/${PATH}`);
+
+		logger.info(loggerInfo(`getDetails/${PATH}`, 200));
+		res.status(200).json(result);
 	};
 };

@@ -1,6 +1,6 @@
 import { RequestHandler } from "express";
 import jwt, { Algorithm, JwtPayload } from "jsonwebtoken";
-import { ObjectId } from "typeorm";
+import { ObjectId } from "mongodb";
 import {
 	genPassword,
 	validPassword,
@@ -9,6 +9,7 @@ import {
 import { AppDataSource } from "../core/typeOrmConfig";
 import { User } from "./entities/user.entity";
 import { UserRole } from "./enum/user-role.enum";
+import { Plan, PLAN_ROLE } from "./enum/plan.enum";
 import "../core/evnConfig";
 import { CheckEmailDto } from "./dto/check-email.dto";
 import logger, { loggerErr, loggerInfo } from "../core/loggerConfig";
@@ -32,6 +33,10 @@ const createToken = function (user: User) {
 	return `Bearer ${accessToken}`;
 };
 
+// MongoDB's error code for a unique index violation;
+const isDuplicateKeyError = (error: unknown) =>
+	(error as { code?: number })?.code === 11000;
+
 // * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ API;
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ signin;
 export const signIn: RequestHandler = async (req, res) => {
@@ -42,7 +47,7 @@ export const signIn: RequestHandler = async (req, res) => {
 		const accessToken: string = createToken(user);
 
 		logger.info(
-			loggerInfo("signin", 201, { accessToken, role: user.role })
+			loggerInfo("signin", 201, { role: user.role })
 		);
 		res.status(201).json({ accessToken, role: user.role });
 	} else {
@@ -57,14 +62,19 @@ export const signIn: RequestHandler = async (req, res) => {
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ signup;
 export const signUp: RequestHandler = async (req, res) => {
-	const { username, password, email, role }: User = req.body;
+	const { username, password, email }: User = req.body;
+	const plan: Plan = req.body.plan ?? Plan.BASIC;
 
 	// 409: 'Conflict';
-	if (!!(await userRepo.findOne({ where: { email } }))) {
+	const sendConflict = () => {
 		logger.error(
 			loggerErr("signup", 409, "User Already Exist. Please Login")
 		);
 		res.status(409).send("User Already Exist. Please Login");
+	};
+	if (await userRepo.findOne({ where: { email } })) {
+		sendConflict();
+		return;
 	}
 
 	// create user;
@@ -72,31 +82,43 @@ export const signUp: RequestHandler = async (req, res) => {
 		username,
 		password: (await genPassword(password)).hash,
 		email,
-		role: UserRole[role] || UserRole.USER,
+		plan,
+		role: PLAN_ROLE[plan],
 	});
 
-	await userRepo.save(user);
+	try {
+		await userRepo.save(user);
+	} catch (error) {
+		// another signup with this email finished after the check above;
+		if (!isDuplicateKeyError(error)) throw error;
+		sendConflict();
+		return;
+	}
 	const userfromdb = await userRepo.findOne({
 		where: { email },
 	});
 	const accessToken = userfromdb ? createToken(userfromdb) : "";
 
 	logger.info(
-		loggerInfo("signup", 201, { accessToken, role: user.role })
+		loggerInfo("signup", 201, { role: user.role })
 	);
 	res.status(201).json({ accessToken, role: user.role });
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ updateUser;
 export const updateUser: RequestHandler = async (req, res) => {
-	const { role } = req.body;
-
-	console.log(role);
+	const { plan } = req.body as { plan: Plan };
+	const currentUser = req.user as User;
 
 	await userRepo.update(
-		{ email: (req.user as User)?.email },
+		{ email: currentUser.email },
 		{
-			role: UserRole[role as UserRole],
+			plan,
+			// changing plan must not demote an admin;
+			role:
+				currentUser.role === UserRole.ADMIN
+					? UserRole.ADMIN
+					: PLAN_ROLE[plan],
 		}
 	);
 
@@ -108,7 +130,6 @@ export const updateUser: RequestHandler = async (req, res) => {
 
 		logger.info(
 			loggerInfo("updateUser", 205, {
-				accessToken,
 				role: userFromDB.role,
 			})
 		);
@@ -117,42 +138,29 @@ export const updateUser: RequestHandler = async (req, res) => {
 		logger.error(
 			loggerErr("updateUser", 401, "cannot update the User info")
 		);
-		res.status(401).json(req.user);
+		res.status(401).json({ message: "cannot update the User info" });
 	}
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ deleteUserById;
+// admin only, see requireAdmin in user.controller;
 export const deleteUserById: RequestHandler = async (req, res) => {
 	const id = req.params.id as string;
-	const userfromdb = await userRepo.findOne({
-		where: { _id: new ObjectId(id) as any },
-	});
-	if (!userfromdb) {
-		logger.error(
-			loggerErr(
-				"deleteUserById",
-				404,
-				`User which ID is "${id}" not found!`
-			)
-		);
-		res.status(404).json({
-			message: `User which ID is "${id}" not found!`,
-		});
-	} else if (userfromdb.role !== UserRole.ADMIN) {
-		logger.error(
-			loggerErr(
-				"updateUser",
-				401,
-				`You don't have the permission to delete a user.`
-			)
-		);
-		res.status(401).json({
-			message: `You don't have the permission to delete a user.`,
-		});
+	if (!ObjectId.isValid(id)) {
+		logger.error(loggerErr("deleteUserById", 400, "Invalid user ID"));
+		res.status(400).json({ message: "Invalid user ID" });
+		return;
 	}
-	await userRepo.delete({ _id: new ObjectId(id as string) as any });
-	logger.info(loggerInfo("updateUser", 201, { message: "success!" }));
-	res.status(204);
+
+	const { affected } = await userRepo.delete(id);
+	if (!affected) {
+		const message = `User which ID is "${id}" not found!`;
+		logger.error(loggerErr("deleteUserById", 404, message));
+		res.status(404).json({ message });
+		return;
+	}
+	logger.info(loggerInfo("deleteUserById", 204, { id }));
+	res.status(204).end();
 };
 
 // & ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ refreshToken;
@@ -166,7 +174,6 @@ export const refreshToken: RequestHandler = async (req, res) => {
 
 			logger.info(
 				loggerInfo("refreshToken", 200, {
-					accessToken,
 					role: user.role,
 				})
 			);
@@ -194,8 +201,9 @@ export const checkEmail: RequestHandler = async function (req, res) {
 	}
 };
 
+// admin only, see requireAdmin in user.controller;
 export const getUsers: RequestHandler = async (req, res) => {
 	const users = await userRepo.find();
-	logger.info(loggerInfo("getUsers", 200, users));
-	res.status(200).json(users);
+	logger.info(loggerInfo("getUsers", 200, { count: users.length }));
+	res.status(200).json(users.map(({ password, ...user }) => user));
 };

@@ -11,12 +11,17 @@ import {
 	updateUser,
 } from "./user.service";
 
-import { dtoCheck } from "./middleware/auth.middleware";
+import { dtoCheck, requireAdmin } from "./middleware/auth.middleware";
 import { CheckEmailDto } from "./dto/check-email.dto";
 import { SignInCredentialsDto } from "./dto/signin.dto";
 import { SignUpCredentialsDto } from "./dto/signup.dto";
 import { UpdateCredentialDto } from "./dto/update-user.dto";
 import { RefreshTokenDto } from "./dto/refresh-token.dto";
+import {
+	checkEmailLimiter,
+	signInLimiter,
+	signUpLimiter,
+} from "../core/security";
 
 const userRouters = express.Router();
 
@@ -61,9 +66,10 @@ const userRouters = express.Router();
  *         username:
  *           type: string
  *           example: 'David'
- *         role:
+ *         plan:
  *           type: string
- *           example: 'User'
+ *           enum: [BASIC, STANDARD, PREMIUM]
+ *           example: 'STANDARD'
  *     CheckEmailDto:
  *       type: object
  *       properties:
@@ -73,9 +79,10 @@ const userRouters = express.Router();
  *     UpdateCredentialDto:
  *       type: object
  *       properties:
- *         role:
+ *         plan:
  *           type: string
- *           example: 'Admin'
+ *           enum: [BASIC, STANDARD, PREMIUM]
+ *           example: 'STANDARD'
  *     RefreshTokenDto:
  *       type: object
  *       properties:
@@ -122,6 +129,7 @@ const userRouters = express.Router();
  *         $ref: '#/components/responses/UnauthorizedError'
  */
 userRouters.route("/signin").post(
+	signInLimiter,
 	dtoCheck(SignInCredentialsDto, (errors) => {
 		return errors.map((error: any) => {
 			if (error.target && error.target.password) {
@@ -152,7 +160,7 @@ userRouters.route("/signin").post(
  */
 userRouters
 	.route("/signup")
-	.post(dtoCheck(SignUpCredentialsDto), signUp);
+	.post(signUpLimiter, dtoCheck(SignUpCredentialsDto), signUp);
 /**
  * @swagger
  * /api/v1/auth/check-email:
@@ -173,7 +181,7 @@ userRouters
  */
 userRouters
 	.route("/check-email")
-	.post(dtoCheck(CheckEmailDto), checkEmail);
+	.post(checkEmailLimiter, dtoCheck(CheckEmailDto), checkEmail);
 /**
  * @swagger
  * /api/v1/auth/userupdate:
@@ -240,6 +248,7 @@ userRouters
 	.route("/users/:id")
 	.delete(
 		passport.authenticate("jwt", { session: false }),
+		requireAdmin,
 		deleteUserById
 	);
 
@@ -273,6 +282,10 @@ userRouters
  */
 userRouters
 	.route("/users")
-	.get(passport.authenticate("jwt", { session: false }), getUsers);
+	.get(
+		passport.authenticate("jwt", { session: false }),
+		requireAdmin,
+		getUsers
+	);
 
 export default userRouters;

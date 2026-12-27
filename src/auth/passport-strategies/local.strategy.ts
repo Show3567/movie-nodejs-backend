@@ -3,7 +3,8 @@ import {
 	Strategy as LocalStrategy,
 	VerifyFunction,
 } from "passport-local";
-import { ObjectId, Repository } from "typeorm";
+import { ObjectId } from "mongodb";
+import { Repository } from "typeorm";
 
 import { User } from "../entities/user.entity";
 import { AppDataSource } from "../../core/typeOrmConfig";

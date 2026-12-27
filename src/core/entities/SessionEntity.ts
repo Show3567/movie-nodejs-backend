@@ -1,4 +1,3 @@
-import { ISession } from "connect-typeorm";
 import {
 	Entity,
 	Column,
@@ -9,7 +8,7 @@ import {
 } from "typeorm";
 
 @Entity("sessions")
-export class SessionEntity implements ISession {
+export class SessionEntity {
 	@PrimaryColumn("varchar", { length: 255 })
 	id: string;
 

@@ -7,7 +7,7 @@ import {
 	MaxLength,
 	MinLength,
 } from "class-validator";
-import { UserRole } from "../enum/user-role.enum";
+import { Plan } from "../enum/plan.enum";
 
 export class SignUpCredentialsDto {
 	// @ApiProperty({
@@ -20,8 +20,8 @@ export class SignUpCredentialsDto {
 
 	// @ApiProperty()
 	@IsString()
-	// @MinLength(4)
-	// @MaxLength(10)
+	@MinLength(8)
+	@MaxLength(72) // bcrypt ignores everything after 72 bytes;
 	// @Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
 	//   message: 'password is too week!',
 	// })
@@ -34,8 +34,8 @@ export class SignUpCredentialsDto {
 
 	// @ApiProperty()
 	@IsOptional()
-	@IsEnum(UserRole)
-	readonly role!: string;
+	@IsEnum(Plan)
+	readonly plan?: Plan;
 }
 
 /**

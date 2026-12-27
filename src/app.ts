@@ -1,3 +1,6 @@
+import dns from "dns";
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+
 import express, { Express } from "express";
 import compression from "compression";
 import { authConfig } from "./core/authConfig";

@@ -7,7 +7,7 @@ import {
 	MaxLength,
 	MinLength,
 } from "class-validator";
-import { UserRole } from "../enum/user-role.enum";
+import { Plan } from "../enum/plan.enum";
 
 export class UpdateCredentialDto {
 	// @ApiProperty({
@@ -36,8 +36,6 @@ export class UpdateCredentialDto {
 	readonly email?: string;
 
 	// @ApiProperty()
-	@IsOptional()
-	@IsEnum(UserRole)
-	@IsOptional()
-	readonly role?: string;
+	@IsEnum(Plan)
+	readonly plan!: Plan;
 }

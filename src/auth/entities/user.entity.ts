@@ -1,6 +1,7 @@
 import { Column, Entity, ObjectIdColumn } from "typeorm";
 import { UserRole } from "../enum/user-role.enum";
-import { ObjectId } from "mongoose";
+import { Plan } from "../enum/plan.enum";
+import { ObjectId } from "mongodb";
 
 @Entity("user")
 export class User {
@@ -23,6 +24,9 @@ export class User {
 		default: UserRole.USER,
 	})
 	role: UserRole;
+
+	@Column()
+	plan?: Plan;
 
 	// Add method to validate password
 	validatePassword(password: string): boolean {

@@ -2,7 +2,6 @@ import { Express } from "express";
 import passport from "passport";
 import session from "express-session";
 import "./evnConfig";
-import connectMongoDBSession from "connect-mongodb-session";
 
 // import "../auth/cryptography/main"; // test;
 // import "../auth/cryptography/createKeypair"; // create pem;

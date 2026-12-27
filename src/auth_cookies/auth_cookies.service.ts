@@ -8,7 +8,7 @@ import {
 	validPassword,
 } from "../auth/passport-strategies/passport-util/passport-util";
 import logger, { loggerErr, loggerInfo } from "../core/loggerConfig";
-import { UserRole } from "../auth/enum/user-role.enum";
+import { Plan, PLAN_ROLE } from "../auth/enum/plan.enum";
 
 const userRepo = AppDataSource.getRepository(User);
 
@@ -34,7 +34,7 @@ export const signin: RequestHandler = async (req, res) => {
 		const accessToken: string = createToken(user);
 
 		logger.info(
-			loggerInfo("signin", 201, { accessToken, role: user.role })
+			loggerInfo("signin", 201, { role: user.role })
 		);
 		res.status(201).json({ accessToken, role: user.role });
 	} else {
@@ -48,7 +48,8 @@ export const signin: RequestHandler = async (req, res) => {
 };
 
 export const signUp: RequestHandler = async (req, res) => {
-	const { username, password, email, role }: User = req.body;
+	const { username, password, email }: User = req.body;
+	const plan: Plan = req.body.plan ?? Plan.BASIC;
 
 	// 409: 'Conflict';
 	if (!!(await userRepo.findOne({ where: { email } }))) {
@@ -56,6 +57,7 @@ export const signUp: RequestHandler = async (req, res) => {
 			loggerErr("signup", 409, "User Already Exist. Please Login")
 		);
 		res.status(409).send("User Already Exist. Please Login");
+		return;
 	}
 
 	// create user;
@@ -63,7 +65,8 @@ export const signUp: RequestHandler = async (req, res) => {
 		username,
 		password: (await genPassword(password)).hash,
 		email,
-		role: UserRole[role] || UserRole.USER,
+		plan,
+		role: PLAN_ROLE[plan],
 	});
 
 	await userRepo.save(user);
@@ -73,7 +76,7 @@ export const signUp: RequestHandler = async (req, res) => {
 	const accessToken = userfromdb ? createToken(userfromdb) : "";
 
 	logger.info(
-		loggerInfo("signup", 201, { accessToken, role: user.role })
+		loggerInfo("signup", 201, { role: user.role })
 	);
 	res.status(201).json({ accessToken, role: user.role });
 };

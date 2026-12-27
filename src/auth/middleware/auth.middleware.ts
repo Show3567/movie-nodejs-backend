@@ -1,7 +1,24 @@
 import { plainToInstance } from "class-transformer";
 import { ValidationError, validate } from "class-validator";
-import { Request, Response, NextFunction } from "express";
+import {
+	Request,
+	RequestHandler,
+	Response,
+	NextFunction,
+} from "express";
 import logger, { loggerErr } from "../../core/loggerConfig";
+import { User } from "../entities/user.entity";
+import { UserRole } from "../enum/user-role.enum";
+
+// Must run after passport.authenticate, which loads the caller from the DB;
+export const requireAdmin: RequestHandler = (req, res, next) => {
+	if ((req.user as User | undefined)?.role === UserRole.ADMIN) {
+		next();
+		return;
+	}
+	logger.error(loggerErr("requireAdmin", 403, "Admin role required"));
+	res.status(403).json({ message: "Admin role required" });
+};
 
 // // Extend the Express Request interface to include Passport.js properties
 // interface PassportRequest extends Request {
@@ -33,7 +50,10 @@ export const dtoCheck = (
 ) => {
 	return async (req: Request, res: Response, next: NextFunction) => {
 		const dto = plainToInstance(DtoClass, req.body);
-		const errors = await validate(dto);
+		// keep the submitted values (e.g. passwords) out of errors and logs;
+		const errors = await validate(dto, {
+			validationError: { target: false, value: false },
+		});
 		if (errors.length > 0) {
 			if (callback) {
 				const err = callback(errors);
@@ -43,6 +63,7 @@ export const dtoCheck = (
 				logger.error(loggerErr("dtoCheck", 400, "", errors));
 				res.status(400).json(errors);
 			}
+			return;
 		}
 		next();
 	};
