@@ -5,8 +5,8 @@ import logger, { loggerErr, loggerInfo } from "../core/loggerConfig";
 
 const tmdbBaseUrl = process.env.TMDB_BASE_URL;
 // const baseMovieImage = process.env.TMDB_BASE_MOVIE_IMG;
-// const discoverTvPath = "discover/tv?";
-const moviePath = "movie";
+// TMDB uses the same paths for both: movie/{id}/videos, tv/{id}/videos
+type MediaType = "movie" | "tv";
 const tmdb_key = process.env.TMDB_KEY;
 
 // Values are always sent as encoded params, so a client can't change the path
@@ -19,7 +19,7 @@ const tmdbGet = async (path: string, params: Record<string, unknown> = {}) => {
 	return data;
 };
 
-const isMovieId = (id: unknown): id is string =>
+const isTmdbId = (id: unknown): id is string =>
 	typeof id === "string" && /^\d{1,10}$/.test(id);
 
 export const movieGetReqConvert = (PATH: string): RequestHandler => {
@@ -36,32 +36,40 @@ export const movieGetReqConvert = (PATH: string): RequestHandler => {
 	};
 };
 
-export const getMovieById: RequestHandler = async (req, res) => {
-	const id = req.params.id;
-	if (!isMovieId(id)) {
-		logger.error(loggerErr("getMovieById", 400, "Invalid movie ID"));
-		res.status(400).json({ message: "Invalid movie ID" });
-		return;
-	}
-	const result = await tmdbGet(`${moviePath}/${id}`);
-
-	logger.info(loggerInfo(`getMovieById`, 200));
-	res.status(200).json(result);
-};
-
-export const getDetails = (PATH: string): RequestHandler => {
+export const getById = (type: MediaType): RequestHandler => {
 	return async (req, res) => {
 		const id = req.params.id;
-		if (!isMovieId(id)) {
+		if (!isTmdbId(id)) {
 			logger.error(
-				loggerErr(`getDetails/${PATH}`, 400, "Invalid movie ID")
+				loggerErr(`getById/${type}`, 400, `Invalid ${type} ID`)
 			);
-			res.status(400).json({ message: "Invalid movie ID" });
+			res.status(400).json({ message: `Invalid ${type} ID` });
 			return;
 		}
-		const result = await tmdbGet(`${moviePath}/${id}/${PATH}`);
+		const result = await tmdbGet(`${type}/${id}`);
 
-		logger.info(loggerInfo(`getDetails/${PATH}`, 200));
+		logger.info(loggerInfo(`getById/${type}`, 200));
+		res.status(200).json(result);
+	};
+};
+
+export const getDetails = (type: MediaType, PATH: string): RequestHandler => {
+	return async (req, res) => {
+		const id = req.params.id;
+		if (!isTmdbId(id)) {
+			logger.error(
+				loggerErr(
+					`getDetails/${type}/${PATH}`,
+					400,
+					`Invalid ${type} ID`
+				)
+			);
+			res.status(400).json({ message: `Invalid ${type} ID` });
+			return;
+		}
+		const result = await tmdbGet(`${type}/${id}/${PATH}`);
+
+		logger.info(loggerInfo(`getDetails/${type}/${PATH}`, 200));
 		res.status(200).json(result);
 	};
 };
