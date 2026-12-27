@@ -1,14 +1,35 @@
 import { CorsOptions } from "cors";
-import { Express } from "express";
+import { Express, RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import "./evnConfig";
 
 // Browsers on other origins may only call the API if listed here.
 // Example: CORS_ORIGINS=https://www.example.com,https://example.com
+const allowedOrigins = (
+	process.env.CORS_ORIGINS || "http://localhost:4200,http://localhost:4000"
+)
+	.split(",")
+	.map((origin) => origin.trim());
+
 export const corsOptions: CorsOptions = {
-	origin: (process.env.CORS_ORIGINS || "http://localhost:4200,http://localhost:4000")
-		.split(",")
-		.map((origin) => origin.trim()),
+	origin: allowedOrigins,
+	credentials: true, // allow the login cookies;
+};
+
+// CSRF protection, on top of the SameSite cookies: browsers add Sec-Fetch-Site
+// to every request and a page can't fake it.
+export const blockCrossSiteWrites: RequestHandler = (req, res, next) => {
+	const isRead = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+	const isCrossSite = req.get("sec-fetch-site") === "cross-site";
+	if (
+		!isRead &&
+		isCrossSite &&
+		!allowedOrigins.includes(req.get("origin") ?? "")
+	) {
+		res.status(403).json({ message: "Cross-site request blocked" });
+		return;
+	}
+	next();
 };
 
 // Behind a reverse proxy, set TRUST_PROXY to the number of proxies.

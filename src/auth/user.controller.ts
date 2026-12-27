@@ -4,7 +4,9 @@ import passport from "passport";
 import {
 	checkEmail,
 	deleteUserById,
+	getMe,
 	getUsers,
+	logout,
 	refreshToken,
 	signIn,
 	signUp,
@@ -16,7 +18,6 @@ import { CheckEmailDto } from "./dto/check-email.dto";
 import { SignInCredentialsDto } from "./dto/signin.dto";
 import { SignUpCredentialsDto } from "./dto/signup.dto";
 import { UpdateCredentialDto } from "./dto/update-user.dto";
-import { RefreshTokenDto } from "./dto/refresh-token.dto";
 import {
 	checkEmailLimiter,
 	signInLimiter,
@@ -24,6 +25,12 @@ import {
 } from "../core/security";
 
 const userRouters = express.Router();
+
+// personal data must not stay in the browser's cache after signing out;
+userRouters.use((_req, res, next) => {
+	res.set("Cache-Control", "no-store");
+	next();
+});
 
 // & ~~~~ passport local strategy;
 // userRouters.route("/signin").post(
@@ -83,12 +90,19 @@ const userRouters = express.Router();
  *           type: string
  *           enum: [BASIC, STANDARD, PREMIUM]
  *           example: 'STANDARD'
- *     RefreshTokenDto:
+ *     PublicUser:
  *       type: object
  *       properties:
- *         token:
+ *         id:
  *           type: string
- *           example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+ *         username:
+ *           type: string
+ *         email:
+ *           type: string
+ *         role:
+ *           type: string
+ *         plan:
+ *           type: string
  *   responses:
  *     UnauthorizedError:
  *       description: Invalid credentials
@@ -115,16 +129,12 @@ const userRouters = express.Router();
  *           schema:
  *             $ref: '#/components/schemas/SignInCredentialsDto'
  *     responses:
- *       200:
- *         description: Successful login
+ *       201:
+ *         description: Signed in. Sets the access_token and refresh_token cookies
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 token:
- *                   type: string
- *                   example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+ *               $ref: '#/components/schemas/PublicUser'
  *       401:
  *         $ref: '#/components/responses/UnauthorizedError'
  */
@@ -210,21 +220,46 @@ userRouters
 /**
  * @swagger
  * /api/v1/auth/refresh-token:
+ *   post:
+ *     summary: Exchange the refresh_token cookie for a new pair of cookies
+ *     tags: [Auth]
+ *     responses:
+ *       204:
+ *         description: Cookies replaced
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+userRouters.route("/refresh-token").post(refreshToken);
+/**
+ * @swagger
+ * /api/v1/auth/logout:
+ *   post:
+ *     summary: Sign out on this device and delete the cookies
+ *     tags: [Auth]
+ *     responses:
+ *       204:
+ *         description: Signed out
+ */
+userRouters.route("/logout").post(logout);
+/**
+ * @swagger
+ * /api/v1/auth/me:
  *   get:
- *     summary: Refresh JWT token
+ *     summary: Get the signed-in user
  *     tags: [Auth]
  *     responses:
  *       200:
- *         description: Token refreshed successfully
+ *         description: The signed-in user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/PublicUser'
  *       401:
  *         $ref: '#/components/responses/UnauthorizedError'
  */
 userRouters
-	.route("/refresh-token")
-	.get(
-		passport.authenticate("jwt_ign_exptime", { session: false }),
-		refreshToken
-	);
+	.route("/me")
+	.get(passport.authenticate("jwt", { session: false }), getMe);
 /**
  * @swagger
  * /api/v1/auth/users/{id}:

@@ -4,7 +4,7 @@ import { LogErr, Loginfo } from "./interfaces/error.interface";
 // Last line of defence: secrets must not reach the logs, even inside errors
 // (axios errors, for example, contain the full TMDB url with its api_key).
 const SECRET_KEYS =
-	/^(password|accessToken|jwtToken|token|authorization|cookie|api_key)$/i;
+	/^(password|accessToken|jwtToken|refreshToken|token|authorization|cookie|api_key)$/i;
 const redact = (key: string, value: unknown) => {
 	if (SECRET_KEYS.test(key)) return "[REDACTED]";
 	if (typeof value === "string") {
