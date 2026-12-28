@@ -15,6 +15,12 @@ export const routersConfig = (app: Express) => {
 	app.use(express.json());
 	app.use(cookieParser());
 
+	// Answers depend on the login cookie, so a CDN or proxy must not keep them.
+	app.use("/api", (_req, res, next) => {
+		res.set("Cache-Control", "private, no-cache");
+		next();
+	});
+
 	app.use("/api/v1/auth", userRouters); // localhost:5566/api/v1/auth/signin
 	// * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ movie router;
 	app.use("/api/v1/", movieRouter);
