@@ -3,6 +3,7 @@ import passport from "passport";
 import {
 	getDetails,
 	getById,
+	getWatchProviders,
 	movieGetReqConvert,
 } from "./movies.service";
 
@@ -339,6 +340,46 @@ movieRouter
 		passport.authenticate("jwt", { session: false }),
 		getDetails("tv", "videos")
 	);
+
+/**
+ * @swagger
+ * /api/v1/{type}/{id}/watch-providers:
+ *   get:
+ *     summary: Get where to stream, rent or buy a title
+ *     description: The data is from JustWatch, which must be credited on the page.
+ *     tags: [Movies, TV]
+ *     parameters:
+ *       - in: path
+ *         name: type
+ *         schema:
+ *           type: string
+ *           enum: [movie, tv]
+ *         required: true
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *       - in: query
+ *         name: country
+ *         schema:
+ *           type: string
+ *           default: US
+ *         description: Two capital letters
+ *     responses:
+ *       200:
+ *         description: Providers for that country
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+for (const type of ["movie", "tv"] as const) {
+	movieRouter
+		.route(`/${type}/:id/watch-providers`)
+		.get(
+			passport.authenticate("jwt", { session: false }),
+			getWatchProviders(type)
+		);
+}
 
 export default movieRouter;
 

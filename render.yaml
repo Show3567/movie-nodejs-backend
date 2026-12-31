@@ -1,0 +1,29 @@
+# Render Blueprint: Dashboard > New > Blueprint > pick this repo.
+# Two things can't be set here:
+#  - after the first (failing) deploy, upload id_rsa_priv.pem and id_rsa_pub.pem
+#    under Environment > Secret Files. Render puts them in /etc/secrets.
+#  - in MongoDB Atlas > Network Access, allow the outbound IP ranges that Render
+#    shows under Connect > Outbound.
+services:
+  - type: web
+    name: notflix-api-show3567 # also the URL; netlify.toml in the frontend uses it
+    runtime: docker
+    plan: free
+    healthCheckPath: /api-docs.json
+    envVars:
+      - key: JWT_KEYS_DIR
+        value: /etc/secrets
+      - key: TMDB_BASE_URL
+        sync: false # Render asks for the value
+      - key: TMDB_KEY
+        sync: false
+      - key: OMDB_KEY # ratings
+        sync: false
+      - key: YOUTUBE_KEY # videos, and trailers that TMDB does not have
+        sync: false
+      - key: MODB_URL
+        sync: false
+      # Number of proxies in front of the app, see src/core/security.ts. Too low:
+      # visitors share a rate limit. Too high: they can fake their IP address.
+      - key: TRUST_PROXY
+        value: "1"
