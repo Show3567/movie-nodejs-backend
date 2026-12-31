@@ -11,7 +11,7 @@ const options = {
 			description: "RESTful API documentation",
 		},
 	},
-	apis: ["./src/auth/*.ts", "./src/movies/*.ts"], // Path to your API files
+	apis: ["./src/auth/*.ts", "./src/movies/*.ts", "./src/*/*.controller.ts"], // Path to your API files
 };
 
 const swaggerSpec = swaggerJSDoc(options);

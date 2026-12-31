@@ -17,6 +17,10 @@ services:
         sync: false # Render asks for the value
       - key: TMDB_KEY
         sync: false
+      - key: OMDB_KEY # ratings
+        sync: false
+      - key: YOUTUBE_KEY # videos, and trailers that TMDB does not have
+        sync: false
       - key: MODB_URL
         sync: false
       # Number of proxies in front of the app, see src/core/security.ts. Too low:

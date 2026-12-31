@@ -5,6 +5,10 @@ import helmet from "helmet";
 import userRouters from "../auth/user.controller";
 import universityRouter from "../java/javahw.controller";
 import movieRouter from "../movies/movies.controller";
+import ratingsRouter from "../ratings/ratings.controller";
+import trailersRouter from "../trailers/trailers.controller";
+import episodesRouter from "../episodes/episodes.controller";
+import videosRouter from "../videos/videos.controller";
 import { blockCrossSiteWrites, corsOptions, trustProxyConfig } from "./security";
 
 export const routersConfig = (app: Express) => {
@@ -24,6 +28,10 @@ export const routersConfig = (app: Express) => {
 	app.use("/api/v1/auth", userRouters); // localhost:5566/api/v1/auth/signin
 	// * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ movie router;
 	app.use("/api/v1/", movieRouter);
+	app.use("/api/v1/", ratingsRouter);
+	app.use("/api/v1/", trailersRouter);
+	app.use("/api/v1/", episodesRouter);
+	app.use("/api/v1/", videosRouter);
 	app.use("/api/v1/universities", universityRouter);
 };
 

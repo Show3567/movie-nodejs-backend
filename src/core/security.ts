@@ -53,3 +53,4 @@ export const signInLimiter = limiter(15, 10, true); // password guessing;
 export const signUpLimiter = limiter(60, 20); // mass account creation;
 export const checkEmailLimiter = limiter(15, 60); // harvesting emails;
 export const universitiesLimiter = limiter(15, 60);
+export const videoSearchLimiter = limiter(60, 40); // YouTube allows 100 a day in total;

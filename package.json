@@ -4,7 +4,7 @@
 	"description": "",
 	"main": "index.js",
 	"scripts": {
-		"test": "echo \"Error: no test specified\" && exit 1",
+		"test": "node -r ts-node/register --test \"src/**/*.spec.ts\"",
 		"start": "npx cross-env NODE_ENV=development npx nodemon --exec ts-node ./src/app.ts",
 		"start:cluster": "cross-env NODE_ENV=development npx nodemon --exec ts-node ./src/core/cluster/clusterMain.ts",
 		"build:pro": "npx cross-env NODE_ENV=production tsc && copyfiles -u 1 src/**/*.pem dist",
